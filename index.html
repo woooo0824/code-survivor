@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CODE SURVIVOR - 해커 타이핑 디펜스 & 학습기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600;700&display=swap');
+    body {
+      font-family: 'Fira Code', monospace;
+      background-color: #05080f;
+      color: #e2e8f0;
+      overflow: hidden;
+      user-select: none;
+    }
+    .neon-cyan {
+      text-shadow: 0 0 8px rgba(34, 211, 238, 0.8), 0 0 18px rgba(34, 211, 238, 0.4);
+    }
+    .neon-green {
+      text-shadow: 0 0 8px rgba(74, 222, 128, 0.9), 0 0 16px rgba(74, 222, 128, 0.5);
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.25s ease-in-out;
+    }
+    .ult-ready-border {
+      box-shadow: inset 0 0 35px rgba(250, 204, 21, 0.45);
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.8);
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="relative w-screen h-screen bg-[#05080f]">
+
+  <!-- 게임 캔버스 -->
+  <canvas id="gameCanvas" class="block w-full h-full"></canvas>
+
+  <!-- 궁극기 준비 테두리 오버레이 -->
+  <div id="ultBorderOverlay" class="pointer-events-none fixed inset-0 transition-opacity duration-300 opacity-0 ult-ready-border"></div>
+
+  <!-- 상단 HUD -->
+  <div id="hudTop" class="hidden fixed top-0 left-0 right-0 p-4 flex flex-col items-center gap-2 pointer-events-none z-10">
+    <div class="flex items-center justify-between max-w-6xl mx-auto w-full bg-slate-900/80 border border-slate-700/80 backdrop-blur-md px-5 py-3 rounded-xl shadow-lg">
+      <div class="flex items-center gap-6">
+        <div>
+          <div class="text-[11px] text-slate-400">WAVE</div>
+          <div id="hudWave" class="text-xl font-bold text-cyan-400 neon-cyan">1</div>
+        </div>
+        <div>
+          <div class="text-[11px] text-slate-400">TIME</div>
+          <div id="hudTime" class="text-xl font-bold text-slate-100">00:00</div>
+        </div>
+        <div>
+          <div class="text-[11px] text-slate-400">LEVEL</div>
+          <div id="hudLevel" class="text-xl font-bold text-emerald-400">1</div>
+        </div>
+      </div>
+
+      <div class="flex-1 max-w-md mx-6 flex flex-col gap-2">
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-rose-400 font-semibold">CORE INTEGRITY (HP)</span>
+            <span id="hudHpText" class="text-slate-200">100 / 100</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+            <div id="hudHpBar" class="h-full bg-gradient-to-r from-rose-600 to-pink-500 transition-all duration-150" style="width: 100%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-0.5">
+            <span class="text-cyan-400">COMPILE EXP</span>
+            <span id="hudExpText" class="text-slate-400">0 / 100</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="hudExpBar" class="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-5 pointer-events-auto">
+        <div class="text-right">
+          <div class="text-[11px] text-slate-400">SPEED (CPM)</div>
+          <div id="hudCpm" class="text-lg font-bold text-amber-300">0</div>
+        </div>
+        <div class="text-right">
+          <div class="text-[11px] text-slate-400">COMBO</div>
+          <div id="hudCombo" class="text-lg font-bold text-emerald-400">0x</div>
+        </div>
+        <button id="muteBtn" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-slate-200 transition">
+          🔊 SFX ON
+        </button>
+      </div>
+    </div>
+
+    <!-- 실시간 키워드 개념 설명 툴팁 배너 -->
+    <div id="conceptToast" class="opacity-0 -translate-y-2 transition-all duration-200 max-w-2xl w-full bg-slate-900/95 border border-cyan-400/60 px-4 py-2.5 rounded-xl shadow-[0_0_20px_rgba(34,211,238,0.2)] flex items-center gap-3">
+      <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[11px] font-bold shrink-0">DOCS</span>
+      <span id="conceptWord" class="text-emerald-400 font-bold text-sm shrink-0"></span>
+      <span class="text-slate-500">:</span>
+      <span id="conceptDesc" class="text-slate-200 text-xs truncate"></span>
+    </div>
+  </div>
+
+  <!-- 하단 터미널 입력창 & 궁극기 게이지 -->
+  <div id="hudBottom" class="hidden fixed bottom-6 left-0 right-0 flex flex-col items-center gap-3 pointer-events-none z-10 px-4">
+    <div class="w-full max-w-md bg-slate-900/85 border border-slate-700/80 px-4 py-2 rounded-lg backdrop-blur-md">
+      <div class="flex justify-between items-center text-xs mb-1">
+        <span id="ultLabel" class="text-slate-400 font-semibold">ULTIMATE: sudo rm -rf /*</span>
+        <span id="ultPercent" class="text-amber-400 font-bold">0%</span>
+      </div>
+      <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+        <div id="ultBar" class="h-full bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-200 transition-all duration-150" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div id="terminalBox" class="w-full max-w-xl bg-slate-950/90 border-2 border-cyan-500/70 rounded-xl px-6 py-3.5 shadow-[0_0_25px_rgba(6,182,212,0.25)] flex items-center justify-between">
+      <div class="flex items-center gap-3 overflow-hidden">
+        <span class="text-emerald-400 font-bold text-lg">root@core:~$</span>
+        <span id="typedBuffer" class="text-2xl font-bold text-emerald-300 neon-green tracking-wider min-h-[32px]"></span>
+        <span class="w-2.5 h-6 bg-cyan-400 animate-pulse inline-block"></span>
+      </div>
+      <div class="text-[11px] text-slate-400 shrink-0 ml-3">
+        [ESC] 초기화 · [SPACE] 궁극기
+      </div>
+    </div>
+  </div>
+
+  <!-- 시작 화면 모달 -->
+  <div id="startModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center z-30 p-4">
+    <div class="max-w-2xl w-full bg-slate-900 border border-cyan-500/40 rounded-2xl p-8 shadow-2xl">
+      <div class="inline-block px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-semibold mb-3">
+        TERMINAL SURVIVAL DEFENSE v2.4 · STUDY EDITION
+      </div>
+      <h1 class="text-4xl md:text-5xl font-bold text-white tracking-tight mb-2 neon-cyan">
+        CODE SURVIVOR
+      </h1>
+      <p class="text-slate-400 text-sm mb-6">
+        전공 핵심 키워드를 온전한 스펠링으로 타이핑해 방어하고, 실시간 개념 해설과 오답 노트로 복습하세요.
+      </p>
+
+      <div class="mb-6">
+        <label class="block text-xs font-semibold text-slate-300 mb-2 uppercase tracking-wider">
+          1. 학습 및 방어 언어 팩 선택
+        </label>
+        <div id="themeSelector" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <button data-theme="ALL" class="theme-btn active px-3 py-2.5 rounded-xl border border-cyan-400 bg-cyan-500/20 text-cyan-300 text-xs font-bold transition">
+            🌐 전체 혼합
+          </button>
+          <button data-theme="C" class="theme-btn px-3 py-2.5 rounded-xl border border-slate-700 bg-slate-800/70 text-slate-300 hover:border-slate-500 text-xs font-bold transition">
+            ⚙️ C / 시스템
+          </button>
+          <button data-theme="JAVA" class="theme-btn px-3 py-2.5 rounded-xl border border-slate-700 bg-slate-800/70 text-slate-300 hover:border-slate-500 text-xs font-bold transition">
+            ☕ Java / Spring
+          </button>
+          <button data-theme="PYTHON" class="theme-btn px-3 py-2.5 rounded-xl border border-slate-700 bg-slate-800/70 text-slate-300 hover:border-slate-500 text-xs font-bold transition">
+            🐍 Python / AI
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 mb-7 text-xs text-slate-300 space-y-2">
+        <div class="flex items-start gap-2">
+          <span class="text-cyan-400 font-bold">▶</span>
+          <span>적을 처치할 때마다 상단에 해당 키워드의 <strong class="text-cyan-300">핵심 개념 정의</strong>가 즉시 표시됩니다.</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="text-cyan-400 font-bold">▶</span>
+          <span><strong class="text-purple-300">8자 이상 긴 키워드</strong>는 넉백과 스킬 즉사에 면역이므로 직접 끝까지 타이핑해서 처치해야 합니다.</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="text-cyan-400 font-bold">▶</span>
+          <span>오타 낸 단어와 놓친 단어는 게임 오버 시 <strong class="text-amber-300">컴파일 오답 노트</strong>에 자동 정리됩니다.</span>
+        </div>
+      </div>
+
+      <button id="startBtn" class="w-full py-4 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-bold text-lg tracking-wider shadow-lg shadow-cyan-500/25 transition cursor-pointer">
+        START DEBUGGING [ENTER]
+      </button>
+    </div>
+  </div>
+
+  <!-- 레벨업 업그레이드 모달 -->
+  <div id="levelUpModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center z-30 p-4">
+    <div class="max-w-3xl w-full bg-slate-900 border border-emerald-400/50 rounded-2xl p-7 shadow-2xl">
+      <div class="text-center mb-6">
+        <span class="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-bold">SYSTEM UPGRADE AVAILABLE</span>
+        <h2 class="text-3xl font-bold text-white mt-2">레벨 업! 모듈을 선택하세요</h2>
+        <p class="text-slate-400 text-xs mt-1">마우스 클릭 또는 숫자키 [1], [2], [3]을 눌러 즉시 적용</p>
+      </div>
+      <div id="upgradeCards" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+    </div>
+  </div>
+
+  <!-- 게임 오버 & 컴파일 오답 노트 모달 -->
+  <div id="gameOverModal" class="hidden fixed inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center z-30 p-4">
+    <div class="max-w-2xl w-full bg-slate-900 border border-rose-500/50 rounded-2xl p-6 md:p-8 shadow-2xl flex flex-col max-h-[90vh]">
+      <div class="text-center">
+        <div class="text-rose-500 font-bold text-xs tracking-widest mb-1">CRITICAL KERNEL PANIC</div>
+        <h2 class="text-3xl md:text-4xl font-bold text-white mb-2">SYSTEM SHUTDOWN</h2>
+        <div id="devRankBadge" class="inline-block px-4 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 font-bold text-xs mb-4">
+          등급: 주니어 디버거
+        </div>
+      </div>
+
+      <div class="grid grid-cols-4 gap-2.5 bg-slate-950/90 border border-slate-800 rounded-xl p-3.5 mb-5 text-center">
+        <div>
+          <div class="text-[10px] text-slate-400">생존 시간</div>
+          <div id="statTime" class="text-base font-bold text-white">00:00</div>
+        </div>
+        <div>
+          <div class="text-[10px] text-slate-400">처치한 버그</div>
+          <div id="statKills" class="text-base font-bold text-cyan-400">0</div>
+        </div>
+        <div>
+          <div class="text-[10px] text-slate-400">평균 타수</div>
+          <div id="statCpm" class="text-base font-bold text-amber-300">0</div>
+        </div>
+        <div>
+          <div class="text-[10px] text-slate-400">최대 콤보</div>
+          <div id="statMaxCombo" class="text-base font-bold text-emerald-400">0x</div>
+        </div>
+      </div>
+
+      <div class="flex-1 flex flex-col min-h-0 mb-5">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-sm font-bold text-cyan-300 flex items-center gap-2">
+            <span>📒 컴파일 오답 노트</span>
+            <span id="reviewCountBadge" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[11px]">0건</span>
+          </h3>
+          <span class="text-[11px] text-slate-400">오타 발생 · 놓친 키워드 자동 기록</span>
+        </div>
+        <div id="reviewList" class="flex-1 overflow-y-auto custom-scroll bg-slate-950/85 border border-slate-800 rounded-xl p-3 space-y-2 min-h-[140px] max-h-[260px]"></div>
+      </div>
+
+      <button id="restartBtn" class="w-full py-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-base tracking-wider transition cursor-pointer shrink-0">
+        REBOOT SYSTEM [ENTER]
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. Web Audio API 프로시저럴 사운드 엔진
+    // ==========================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        if (!this.ctx) {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      playKeyClick() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(620 + Math.random() * 140, now);
+        osc.frequency.exponentialRampToValueAtTime(180, now + 0.045);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.05);
+      }
+      playError() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.linearRampToValueAtTime(95, now + 0.14);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      }
+      playLaser() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(950, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.12);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.14);
+      }
+      playExplosion(big = false) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const duration = big ? 0.55 : 0.22;
+        const bufferSize = this.ctx.sampleRate * duration;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(big ? 450 : 700, now);
+        filter.frequency.exponentialRampToValueAtTime(80, now + duration);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(big ? 0.35 : 0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+      playLevelUp() {
+        if (this.muted || !this.ctx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const now = this.ctx.currentTime + idx * 0.07;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        });
+      }
+    }
+
+    const sfx = new SoundEngine();
+
+    // ==========================================
+    // 2. 프로그래밍 언어별 키워드 + 개념 설명 데이터셋
+    // ==========================================
+    const WORD_POOLS = {
+      C: {
+        short: [
+          { word: 'int', desc: '기본 정수형(4바이트) 자료형 키워드' },
+          { word: 'char', desc: '단일 문자(1바이트)를 저장하는 자료형' },
+          { word: 'void', desc: '반환값이나 매개변수 타입이 없음을 명시' },
+          { word: 'free', desc: '동적 할당된 힙(Heap) 메모리를 해제하는 함수' },
+          { word: 'ptr', desc: '메모리 주소를 저장하는 포인터 변수 약어' },
+          { word: 'fork', desc: '현재 프로세스를 복제해 자식 프로세스를 생성하는 시스템 콜' },
+          { word: 'pipe', desc: '프로세스 간 단방향 데이터 통신(IPC) 채널 생성' },
+          { word: 'gcc', desc: 'GNU C 컴파일러 모음(Compiler Collection)' },
+          { word: 'gdb', desc: 'C/C++ 프로그램 실행 추적 및 디버깅 도구' },
+          { word: 'asm', desc: 'C 코드 내에 어셈블리어 명령을 직접 삽입하는 키워드' },
+          { word: 'exit', desc: '실행 중인 프로세스를 즉시 정상/비정상 종료' },
+          { word: 'eof', desc: '파일의 끝(End Of File)을 나타내는 상수(-1)' },
+          { word: 'bit', desc: '컴퓨터 정보 표현의 최소 단위(0 또는 1)' },
+          { word: 'hex', desc: '메모리 주소나 바이트 표현에 쓰이는 16진수 표기' }
+        ],
+        fast: [
+          { word: 'malloc', desc: '힙 영역에 지정한 바이트 크기만큼 동적 메모리 할당' },
+          { word: 'calloc', desc: '동적 메모리 할당과 동시에 모든 비트를 0으로 초기화' },
+          { word: 'sizeof', desc: '변수나 자료형의 메모리 크기를 바이트 단위로 반환' },
+          { word: 'struct', desc: '서로 다른 자료형을 하나로 묶는 사용자 정의 구조체' },
+          { word: 'typedef', desc: '기존 자료형에 새로운 별칭(Alias)을 부여하는 키워드' },
+          { word: 'mutex', desc: '멀티스레드 환경에서 공유 자원 동시 접근을 막는 상호배제 락' },
+          { word: 'thread', desc: '프로세스 내에서 실행되는 독립적인 최소 작업 흐름 단위' },
+          { word: 'signal', desc: '프로세스에 비동기 이벤트(인터럽트 등)를 전달하는 기법' },
+          { word: 'socket', desc: '네트워크 상의 두 종단점 간 양방향 통신 인터페이스' },
+          { word: 'memcpy', desc: '메모리의 특정 영역 데이터를 다른 주소로 바이트 단위 복사' }
+        ],
+        tank: [
+          { word: 'SegmentationFault', desc: '허용되지 않은 메모리 영역 접근 시 발생하는 치명적 런타임 오류' },
+          { word: 'BufferOverflow', desc: '할당된 버퍼 크기를 초과해 인접 메모리를 덮어쓰는 보안 취약점' },
+          { word: 'pthread_create', desc: 'POSIX 환경에서 새로운 실행 스레드를 생성하는 함수' },
+          { word: 'NullPointerDeref', desc: 'NULL 주소를 가리키는 포인터를 역참조할 때 발생하는 오류' },
+          { word: 'StackSmashing', desc: '스택 프레임의 복귀 주소 등이 손상되어 탐지된 메모리 오염' }
+        ],
+        boss: [
+          { word: 'sudo rm -rf /', desc: '관리자 권한으로 루트 디렉터리 전체를 강제 삭제하는 치명적 명령' },
+          { word: 'KernelPanicException', desc: '운영체제 커널이 복구 불가능한 치명적 오류를 감지해 정지된 상태' },
+          { word: 'UndefinedBehaviorError', desc: 'C 표준에서 동작을 규정하지 않아 컴파일러마다 예측 불가한 코드' }
+        ]
+      },
+      JAVA: {
+        short: [
+          { word: 'new', desc: '클래스로부터 힙 메모리에 새 인스턴스(객체)를 생성' },
+          { word: 'var', desc: '초기화 값을 기반으로 컴파일러가 지역 변수 타입을 자동 추론' },
+          { word: 'int', desc: '32비트 부호 있는 정수형 기본 타입(Primitive Type)' },
+          { word: 'bean', desc: 'Spring IoC 컨테이너가 생성·관리하는 핵심 자바 객체' },
+          { word: 'jpa', desc: '자바 객체와 관계형 DB 테이블을 매핑하는 ORM 표준 명세' },
+          { word: 'jwt', desc: 'JSON 포맷으로 사용자 인증 정보를 안전하게 전송하는 토큰' },
+          { word: 'get', desc: '서버로부터 리소스를 조회할 때 사용하는 HTTP 메서드' },
+          { word: 'post', desc: '서버에 새로운 데이터 생성·처리를 요청하는 HTTP 메서드' },
+          { word: 'dto', desc: '계층 간 데이터 전송만을 목적으로 사용하는 순수 객체' },
+          { word: 'dao', desc: '데이터베이스 접근 및 CRUD 로직을 캡슐화한 객체' },
+          { word: 'jar', desc: '자바 클래스와 리소스를 하나로 압축한 배포 아카이브 파일' },
+          { word: 'jvm', desc: '자바 바이트코드를 OS에 맞게 실행하는 가상 머신' },
+          { word: 'enum', desc: '서로 연관된 상수들의 집합을 정의하는 열거형 타입' }
+        ],
+        fast: [
+          { word: 'public', desc: '모든 패키지·클래스에서 접근을 허용하는 접근 제어자' },
+          { word: 'static', desc: '인스턴스 생성 없이 클래스 로딩 시 메모리에 고정되는 멤버' },
+          { word: 'final', desc: '변수 재할당, 메서드 오버라이딩, 클래스 상속을 금지' },
+          { word: 'stream', desc: '컬렉션 요소를 함수형 파이프라인으로 선언적 처리하는 API' },
+          { word: 'lambda', desc: '익명 함수를 간결한 화살표(->) 표현식으로 작성하는 문법' },
+          { word: 'spring', desc: 'DI와 AOP를 지원하는 엔터프라이즈 자바 애플리케이션 프레임워크' },
+          { word: 'entity', desc: 'JPA에서 데이터베이스 테이블의 레코드와 1:1 매핑되는 클래스' },
+          { word: 'gradle', desc: '의존성 관리와 빌드 자동화를 수행하는 JVM 빌드 도구' },
+          { word: 'throws', desc: '메서드 내부 예외를 호출한 상위 메서드로 위임하는 선언' },
+          { word: 'async', desc: '메인 스레드를 차단하지 않고 별도 스레드에서 비동기 실행' }
+        ],
+        tank: [
+          { word: 'NullPointerException', desc: 'null 상태인 객체 참조의 메서드나 필드에 접근할 때 발생' },
+          { word: 'OutOfMemoryError', desc: 'JVM 힙 메모리가 고갈되어 가비지 컬렉션으로도 확보 불가한 에러' },
+          { word: 'ConcurrentModification', desc: '컬렉션 순회 도중 구조가 변경될 때 발생하는 동기화 예외' },
+          { word: 'StackOverflowError', desc: '끝나지 않는 재귀 호출 등으로 호출 스택 영역이 가득 찬 에러' },
+          { word: 'BeanCreationEx', desc: 'Spring 컨테이너 초기화 중 빈 생성 또는 의존성 주입 실패' }
+        ],
+        boss: [
+          { word: 'SpringSecurityFilterChain', desc: 'HTTP 요청의 인증·인가를 순차적으로 검증하는 보안 필터 체인' },
+          { word: 'TransactionRollbackException', desc: '트랜잭션 처리 중 무결성 위배나 예외로 전체 작업이 취소됨' },
+          { word: 'ClassNotFoundException', desc: '런타임에 클래스 로더가 지정된 클래스를 찾지 못할 때 발생' }
+        ]
+      },
+      PYTHON: {
+        short: [
+          { word: 'def', desc: '사용자 정의 함수 또는 메서드를 선언하는 키워드' },
+          { word: 'len', desc: '리스트·문자열 등 시퀀스 객체의 요소 개수를 반환하는 내장 함수' },
+          { word: 'pip', desc: '파이썬 외부 라이브러리 설치 및 의존성 관리 패키지 도구' },
+          { word: 'self', desc: '클래스 메서드가 호출된 인스턴스 자기 자신을 가리키는 매개변수' },
+          { word: 'none', desc: '값이 존재하지 않음을 나타내는 파이썬 고유 널(Null) 객체' },
+          { word: 'true', desc: '논리적 참을 나타내는 불리언(Boolean) 상수' },
+          { word: 'dict', desc: '키(Key)와 값(Value) 쌍을 해시 테이블로 저장하는 자료구조' },
+          { word: 'list', desc: '순서가 있고 수정 가능한 동적 배열 자료구조' },
+          { word: 'cuda', desc: 'NVIDIA GPU 병렬 연산을 가속하는 컴퓨팅 플랫폼' },
+          { word: 'grad', desc: '역전파 과정에서 계산된 손실 함수의 기울기(Gradient)' },
+          { word: 'loss', desc: '모델 예측값과 실제 정답 간의 오차를 측정하는 손실 함수' },
+          { word: 'relu', desc: '음수는 0, 양수는 그대로 출력하는 딥러닝 핵심 활성화 함수' },
+          { word: 'adam', desc: '모멘텀과 적응형 학습률을 결합한 대표적 경사하강 옵티마이저' }
+        ],
+        fast: [
+          { word: 'import', desc: '외부 모듈이나 패키지를 현재 스크립트로 불러오는 키워드' },
+          { word: 'lambda', desc: '한 줄로 작성하는 이름 없는 인라인 익명 함수 표현식' },
+          { word: 'tensor', desc: '딥러닝 프레임워크에서 GPU 연산을 지원하는 다차원 배열' },
+          { word: 'pandas', desc: '표 형태(DataFrame) 데이터 조작 및 분석을 위한 핵심 라이브러리' },
+          { word: 'numpy', desc: '고성능 다차원 배열 및 선형대수 벡터 연산 라이브러리' },
+          { word: 'yield', desc: '함수 실행 상태를 보존하며 값을 순차 반환하는 제너레이터 키워드' },
+          { word: 'async', desc: '비동기 코루틴 함수를 정의해 논블로킹 I/O를 구현하는 키워드' },
+          { word: 'await', desc: '비동기 작업이 완료될 때까지 제어권을 양보하며 대기하는 키워드' },
+          { word: 'torch', desc: '동적 계산 그래프를 지원하는 PyTorch 딥러닝 프레임워크' },
+          { word: 'epoch', desc: '전체 학습 데이터셋을 신경망이 한 번 모두 학습하는 주기' }
+        ],
+        tank: [
+          { word: 'IndentationError', desc: '파이썬 코드 블록의 들여쓰기 공백이나 탭 규칙이 어긋난 문법 오류' },
+          { word: 'AttributeError', desc: '객체에 존재하지 않는 속성이나 메서드를 참조할 때 발생' },
+          { word: 'CUDAOutOfMemory', desc: '배치 크기 과다 등으로 GPU VRAM 용량이 초과된 딥러닝 오류' },
+          { word: 'ZeroDivisionError', desc: '숫자를 0으로 나누려고 시도할 때 발생하는 산술 연산 예외' },
+          { word: 'ModuleNotFoundError', desc: 'import하려는 모듈이 설치되지 않았거나 경로에 없을 때 발생' }
+        ],
+        boss: [
+          { word: 'RuntimeError:CUDA_ERROR', desc: 'GPU 디바이스 커널 실행 중 비동기 하드웨어/드라이버 충돌 발생' },
+          { word: 'GradientExplosionPanic', desc: '역전파 기울기가 기하급수적으로 커져 가중치가 NaN으로 발산' },
+          { word: 'RecursionError:MaxDepth', desc: '최대 재귀 호출 깊이 제한을 초과해 스택 오버플로우 방지 종료' }
+        ]
+      }
+    };
+
+    function getWordList(theme, category) {
+      if (theme === 'ALL') {
+        return [
+          ...WORD_POOLS.C[category],
+          ...WORD_POOLS.JAVA[category],
+          ...WORD_POOLS.PYTHON[category]
+        ];
+      }
+      return WORD_POOLS[theme][category];
+    }
+
+    // ★ 8자 이상 긴 키워드 판별 헬퍼 (넉백 및 스킬 즉사 면역)
+    function isHeavyKeyword(enemy) {
+      return enemy && enemy.word.length >= 8;
+    }
+
+    // ==========================================
+    // 3. 게임 상태 및 오답 노트 관리
+    // ==========================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    let width = (canvas.width = window.innerWidth);
+    let height = (canvas.height = window.innerHeight);
+    window.addEventListener('resize', () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    });
+
+    const UPGRADE_CATALOG = [
+      {
+        id: 'turret',
+        name: '자동 컴파일러 포탑',
+        icon: '🔫',
+        desc: '8자 미만 일반 적을 주기적으로 즉사시킵니다. (8자 이상은 빙결 지원)',
+        maxLv: 5
+      },
+      {
+        id: 'lightning',
+        name: '전격 체인 라이트닝',
+        icon: '⚡',
+        desc: '적 처치 시 주변 적들에게 전기가 튀어 2.5초간 빙결(이동 정지)시킵니다.',
+        maxLv: 5
+      },
+      {
+        id: 'firewall',
+        name: '방화벽 충격파',
+        icon: '🛡️',
+        desc: '주기적으로 짧은 적을 밀어내고 8자 이상 포함 적들을 50% 감속시킵니다.',
+        maxLv: 5
+      },
+      {
+        id: 'backup',
+        name: 'Ctrl+Z 백업 복구',
+        icon: '💾',
+        desc: '코어 최대 HP +25 증가 및 현재 체력을 35% 즉시 복구합니다.',
+        maxLv: 99
+      },
+      {
+        id: 'gc',
+        name: '가비지 컬렉터 폭탄',
+        icon: '💣',
+        desc: '콤보 15 달성마다 8자 미만 일반 적들을 광역으로 즉시 처치합니다.',
+        maxLv: 5
+      }
+    ];
+
+    const state = {
+      running: false,
+      paused: false,
+      theme: 'ALL',
+      elapsedTime: 0,
+      wave: 1,
+      hp: 100,
+      maxHp: 100,
+      level: 1,
+      exp: 0,
+      nextExp: 100,
+      ultCharge: 0,
+      combo: 0,
+      maxCombo: 0,
+      kills: 0,
+      totalCharsTyped: 0,
+      typedBuffer: '',
+      lockedEnemyId: null,
+      shakeTime: 0,
+      shakeIntensity: 0,
+      matrixFlash: 0,
+      spawnTimer: 0,
+      bossTimer: 0,
+      turretTimer: 0,
+      firewallTimer: 0,
+      firewallPulseRadius: 0,
+      skills: {
+        turret: 0,
+        lightning: 0,
+        firewall: 0,
+        gc: 0
+      },
+      reviewNotes: new Map(),
+      enemies: [],
+      particles: [],
+      lasers: [],
+      orbs: [],
+      floatingTexts: []
+    };
+
+    let nextEnemyId = 1;
+    let conceptToastTimeout = null;
+
+    function showConceptToast(word, desc) {
+      if (!desc) return;
+      const toast = document.getElementById('conceptToast');
+      document.getElementById('conceptWord').textContent = word;
+      document.getElementById('conceptDesc').textContent = desc;
+
+      toast.classList.remove('opacity-0', '-translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+
+      if (conceptToastTimeout) clearTimeout(conceptToastTimeout);
+      conceptToastTimeout = setTimeout(() => {
+        toast.classList.remove('opacity-100', 'translate-y-0');
+        toast.classList.add('opacity-0', '-translate-y-2');
+      }, 3200);
+    }
+
+    function recordReviewItem(word, desc, reason) {
+      if (!word) return;
+      if (!state.reviewNotes.has(word)) {
+        state.reviewNotes.set(word, {
+          word,
+          desc: desc || '전공 핵심 키워드',
+          reasons: new Set([reason])
+        });
+      } else {
+        state.reviewNotes.get(word).reasons.add(reason);
+      }
+    }
+
+    // ==========================================
+    // 4. 적 스폰 및 단어 길이 반비례 속도 로직
+    // ==========================================
+    function spawnEnemy(forceType = null) {
+      const maxEnemies = Math.min(18, 7 + state.wave * 2);
+      if (!forceType && state.enemies.length >= maxEnemies) return;
+
+      const roll = Math.random();
+      let type = forceType;
+      if (!type) {
+        if (state.wave >= 3 && roll < 0.16) type = 'tank';
+        else if (state.wave >= 2 && roll < 0.42) type = 'fast';
+        else type = 'short';
+      }
+
+      const pool = getWordList(state.theme, type);
+      const entry = pool[Math.floor(Math.random() * pool.length)];
+      const word = entry.word;
+      const desc = entry.desc;
+
+      const angle = Math.random() * Math.PI * 2;
+      const spawnDist = Math.hypot(width / 2, height / 2) + 45;
+      const x = width / 2 + Math.cos(angle) * spawnDist;
+      const y = height / 2 + Math.sin(angle) * spawnDist;
+
+      const waveBonus = Math.min(1.45, 1 + (state.wave - 1) * 0.06);
+      let baseSpeed = 34;
+      let color = '#f43f5e';
+      let radius = 15;
+      let expValue = 22;
+      let damage = 12;
+
+      if (type === 'fast') {
+        baseSpeed = 48;
+        color = '#facc15';
+        radius = 13;
+        expValue = 28;
+        damage = 10;
+      } else if (type === 'tank') {
+        baseSpeed = 28;
+        color = '#c084fc';
+        radius = 21;
+        expValue = 55;
+        damage = 20;
+      } else if (type === 'boss') {
+        baseSpeed = 24;
+        color = '#38bdf8';
+        radius = 30;
+        expValue = 140;
+        damage = 35;
+      }
+
+      const lengthFactor = Math.max(0.35, Math.min(1.15, 5.5 / word.length));
+      const finalSpeed = baseSpeed * lengthFactor * waveBonus;
+
+      state.enemies.push({
+        id: nextEnemyId++,
+        type,
+        word,
+        desc,
+        typedCount: 0,
+        x,
+        y,
+        speed: finalSpeed,
+        stunTimer: 0,
+        freezeTimer: 0,
+        slowTimer: 0,
+        color,
+        radius,
+        expValue,
+        damage,
+        pulse: Math.random() * Math.PI * 2
+      });
+    }
+
+    // ==========================================
+    // 5. 타겟팅, 타이핑 판정, 8자 이상 면역 처리
+    // ==========================================
+    function findBestTarget(prefix) {
+      if (!prefix) return null;
+      const cx = width / 2;
+      const cy = height / 2;
+
+      if (state.lockedEnemyId !== null) {
+        const locked = state.enemies.find(e => e.id === state.lockedEnemyId);
+        if (locked && locked.word.startsWith(prefix)) {
+          return locked;
+        }
+      }
+
+      let closest = null;
+      let minDist = Infinity;
+      for (const e of state.enemies) {
+        if (e.word.startsWith(prefix)) {
+          const d = Math.hypot(e.x - cx, e.y - cy);
+          if (d < minDist) {
+            minDist = d;
+            closest = e;
+          }
+        }
+      }
+      return closest;
+    }
+
+    function applyHitStunAndKnockback(enemy, knockbackDist = 14) {
+      enemy.stunTimer = 0.25;
+      // ★ 8자 이상 긴 키워드는 뒤로 밀리지 않음 (넉백 면역)
+      if (isHeavyKeyword(enemy)) return;
+
+      const cx = width / 2;
+      const cy = height / 2;
+      const angle = Math.atan2(enemy.y - cy, enemy.x - cx);
+      enemy.x += Math.cos(angle) * knockbackDist;
+      enemy.y += Math.sin(angle) * knockbackDist;
+    }
+
+    function spawnLaser(targetX, targetY, color = '#22d3ee', thick = false) {
+      state.lasers.push({
+        x1: width / 2,
+        y1: height / 2,
+        x2: targetX,
+        y2: targetY,
+        color,
+        life: 0.16,
+        maxLife: 0.16,
+        thick
+      });
+    }
+
+    function spawnExplosion(x, y, color, count = 16) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 50 + Math.random() * 180;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          color,
+          size: 2 + Math.random() * 3.5,
+          life: 0.35 + Math.random() * 0.35,
+          maxLife: 0.7
+        });
+      }
+    }
+
+    function spawnFloatingText(x, y, text, color = '#4ade80') {
+      state.floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        life: 0.85
+      });
+    }
+
+    function destroyEnemy(enemy, byAutoSkill = false) {
+      const idx = state.enemies.indexOf(enemy);
+      if (idx === -1) return;
+      state.enemies.splice(idx, 1);
+
+      if (state.lockedEnemyId === enemy.id) {
+        state.lockedEnemyId = null;
+        state.typedBuffer = '';
+      }
+
+      state.kills++;
+      sfx.playExplosion(enemy.type === 'boss');
+      spawnExplosion(enemy.x, enemy.y, enemy.color, enemy.type === 'boss' ? 40 : 18);
+      triggerShake(enemy.type === 'boss' ? 12 : 4.5, 0.18);
+
+      if (!byAutoSkill) {
+        showConceptToast(enemy.word, enemy.desc);
+        state.ultCharge = Math.min(100, state.ultCharge + (enemy.type === 'boss' ? 25 : 7));
+      }
+
+      const orbCount = enemy.type === 'boss' ? 6 : 2;
+      for (let i = 0; i < orbCount; i++) {
+        state.orbs.push({
+          x: enemy.x + (Math.random() - 0.5) * 24,
+          y: enemy.y + (Math.random() - 0.5) * 24,
+          val: enemy.expValue / orbCount
+        });
+      }
+
+      // 스킬: 전격 체인 라이트닝 (주변 적 빙결, 8자 이상은 넉백 없이 빙결만 적용)
+      if (!byAutoSkill && state.skills.lightning > 0 && state.enemies.length > 0) {
+        const freezeDuration = 2.2 + state.skills.lightning * 0.4;
+        const targets = [...state.enemies]
+          .sort((a, b) => Math.hypot(a.x - enemy.x, a.y - enemy.y) - Math.hypot(b.x - enemy.x, b.y - enemy.y))
+          .slice(0, state.skills.lightning + 1);
+
+        for (const t of targets) {
+          t.freezeTimer = Math.max(t.freezeTimer, freezeDuration);
+          applyHitStunAndKnockback(t, 16);
+          state.lasers.push({
+            x1: enemy.x,
+            y1: enemy.y,
+            x2: t.x,
+            y2: t.y,
+            color: '#facc15',
+            life: 0.22,
+            maxLife: 0.22,
+            thick: false
+          });
+          spawnFloatingText(t.x, t.y - 22, 'STUNNED!', '#facc15');
+        }
+      }
+    }
+
+    function triggerUltimate() {
+      if (state.ultCharge < 100 || !state.running || state.paused) return;
+      state.ultCharge = 0;
+      state.matrixFlash = 0.65;
+      sfx.playExplosion(true);
+      triggerShake(16, 0.45);
+      spawnFloatingText(width / 2, height / 2 - 70, 'sudo rm -rf /* EXECUTED!', '#facc15');
+
+      const snapshot = [...state.enemies];
+      for (const e of snapshot) {
+        spawnLaser(e.x, e.y, '#facc15', true);
+        // ★ 8자 이상 키워드(보스 포함)는 스킬 즉사·넉백 면역 -> 5초 빙결만 부여
+        if (isHeavyKeyword(e) || e.type === 'boss') {
+          e.freezeTimer = Math.max(e.freezeTimer, 5.0);
+          spawnFloatingText(e.x, e.y - 24, 'HEAVY IMMUNE · FROZEN 5s!', '#38bdf8');
+        } else {
+          destroyEnemy(e, true);
+        }
+      }
+    }
+
+    function triggerShake(intensity, duration) {
+      state.shakeIntensity = Math.max(state.shakeIntensity, intensity);
+      state.shakeTime = Math.max(state.shakeTime, duration);
+    }
+
+    // ==========================================
+    // 6. 키보드 입력 핸들러
+    // ==========================================
+    window.addEventListener('keydown', (e) => {
+      if (!state.running && !document.getElementById('startModal').classList.contains('hidden')) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          startGame();
+        }
+        return;
+      }
+
+      if (!state.running && !document.getElementById('gameOverModal').classList.contains('hidden')) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          startGame();
+        }
+        return;
+      }
+
+      if (state.paused && !document.getElementById('levelUpModal').classList.contains('hidden')) {
+        if (['1', '2', '3'].includes(e.key)) {
+          const cards = document.querySelectorAll('.upgrade-card-btn');
+          const idx = parseInt(e.key, 10) - 1;
+          if (cards[idx]) cards[idx].click();
+        }
+        return;
+      }
+
+      if (!state.running || state.paused) return;
+
+      if (e.code === 'Space') {
+        if (state.ultCharge >= 100) {
+          e.preventDefault();
+          triggerUltimate();
+          return;
+        }
+      }
+
+      if (e.key === 'Escape') {
+        state.typedBuffer = '';
+        state.lockedEnemyId = null;
+        state.enemies.forEach(en => (en.typedCount = 0));
+        return;
+      }
+
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        if (state.typedBuffer.length > 0) {
+          state.typedBuffer = state.typedBuffer.slice(0, -1);
+          if (state.typedBuffer.length === 0) {
+            state.lockedEnemyId = null;
+            state.enemies.forEach(en => (en.typedCount = 0));
+          } else {
+            const target = findBestTarget(state.typedBuffer);
+            if (target) target.typedCount = state.typedBuffer.length;
+          }
+        }
+        return;
+      }
+
+      if (e.key.length !== 1) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const candidate = state.typedBuffer + e.key;
+      const target = findBestTarget(candidate);
+
+      if (target) {
+        sfx.playKeyClick();
+        state.typedBuffer = candidate;
+        state.lockedEnemyId = target.id;
+        state.totalCharsTyped++;
+        state.combo++;
+        state.maxCombo = Math.max(state.maxCombo, state.combo);
+
+        state.enemies.forEach(en => {
+          en.typedCount = en.id === target.id ? state.typedBuffer.length : 0;
+        });
+
+        spawnLaser(target.x, target.y, '#34d399', false);
+        applyHitStunAndKnockback(target, 14);
+
+        // 스킬: 가비지 컬렉터 폭탄 (8자 이상 키워드는 스킬 즉사 면역)
+        if (state.skills.gc > 0 && state.combo % 15 === 0) {
+          sfx.playExplosion(false);
+          spawnFloatingText(width / 2, height / 2 - 55, `GC PURGE! (${state.combo} COMBO)`, '#f472b6');
+          const cx = width / 2;
+          const cy = height / 2;
+          const killCount = 2 + state.skills.gc;
+          const candidates = [...state.enemies]
+            .filter(en => !isHeavyKeyword(en) && en.type !== 'boss' && en.id !== target.id)
+            .sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))
+            .slice(0, killCount);
+
+          for (const en of candidates) {
+            spawnLaser(en.x, en.y, '#f472b6', true);
+            destroyEnemy(en, true);
+          }
+        }
+
+        // 단어 완성 시 처치
+        if (state.typedBuffer === target.word) {
+          sfx.playLaser();
+          spawnLaser(target.x, target.y, '#22d3ee', true);
+          spawnFloatingText(target.x, target.y - 16, `+${target.expValue} EXP`, '#38bdf8');
+          destroyEnemy(target, false);
+          state.typedBuffer = '';
+          state.lockedEnemyId = null;
+        }
+      } else {
+        sfx.playError();
+        state.combo = 0;
+
+        const locked = state.enemies.find(en => en.id === state.lockedEnemyId);
+        if (locked) {
+          recordReviewItem(locked.word, locked.desc, 'typo');
+        } else if (state.enemies.length > 0) {
+          const cx = width / 2;
+          const cy = height / 2;
+          const nearest = [...state.enemies].sort(
+            (a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy)
+          )[0];
+          if (nearest) recordReviewItem(nearest.word, nearest.desc, 'typo');
+        }
+
+        const box = document.getElementById('terminalBox');
+        box.classList.remove('animate-shake', 'border-cyan-500/70');
+        box.classList.add('border-rose-500');
+        void box.offsetWidth;
+        box.classList.add('animate-shake');
+        setTimeout(() => {
+          box.classList.remove('border-rose-500');
+          box.classList.add('border-cyan-500/70');
+        }, 260);
+      }
+    });
+
+    // ==========================================
+    // 7. 레벨업 모달 및 업그레이드 선택
+    // ==========================================
+    function openLevelUpModal() {
+      state.paused = true;
+      sfx.playLevelUp();
+
+      const available = UPGRADE_CATALOG.filter(u => {
+        if (u.id === 'backup') return true;
+        return state.skills[u.id] < u.maxLv;
+      });
+
+      const shuffled = [...available].sort(() => Math.random() - 0.5).slice(0, 3);
+      const container = document.getElementById('upgradeCards');
+      container.innerHTML = '';
+
+      shuffled.forEach((item, index) => {
+        const currentLv = item.id === 'backup' ? 0 : state.skills[item.id];
+        const lvTag = item.id === 'backup' ? 'INSTANT' : `LV.${currentLv} → LV.${currentLv + 1}`;
+
+        const btn = document.createElement('button');
+        btn.className = 'upgrade-card-btn text-left bg-slate-950 hover:bg-slate-800/90 border border-slate-700 hover:border-emerald-400 rounded-xl p-5 transition flex flex-col justify-between cursor-pointer group';
+        btn.innerHTML = `
+          <div>
+            <div class="flex justify-between items-center mb-3">
+              <span class="text-3xl">${item.icon}</span>
+              <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 text-[11px] font-bold">${lvTag}</span>
+            </div>
+            <div class="text-base font-bold text-white group-hover:text-emerald-300 mb-1.5">[${index + 1}] ${item.name}</div>
+            <p class="text-xs text-slate-400 leading-relaxed">${item.desc}</p>
+          </div>
+          <div class="mt-4 text-[11px] text-cyan-400 font-semibold">클릭 또는 숫자 ${index + 1} 키 선택 →</div>
+        `;
+        btn.onclick = () => {
+          if (item.id === 'backup') {
+            state.maxHp += 25;
+            state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * 0.35));
+          } else {
+            state.skills[item.id]++;
+          }
+          document.getElementById('levelUpModal').classList.add('hidden');
+          state.paused = false;
+        };
+        container.appendChild(btn);
+      });
+
+      document.getElementById('levelUpModal').classList.remove('hidden');
+    }
+
+    // ==========================================
+    // 8. 메인 게임 루프 (Update & Render)
+    // ==========================================
+    let lastTimestamp = 0;
+
+    function update(dt) {
+      if (!state.running || state.paused) return;
+
+      state.elapsedTime += dt;
+      state.wave = Math.floor(state.elapsedTime / 22) + 1;
+
+      const spawnInterval = Math.max(1.05, 2.5 - (state.wave - 1) * 0.14);
+      state.spawnTimer += dt;
+      if (state.spawnTimer >= spawnInterval) {
+        state.spawnTimer = 0;
+        spawnEnemy();
+      }
+
+      state.bossTimer += dt;
+      if (state.bossTimer >= 45) {
+        state.bossTimer = 0;
+        spawnEnemy('boss');
+        spawnFloatingText(width / 2, 110, '⚠️ WARNING: BOSS KERNEL THREAT!', '#38bdf8');
+      }
+
+      // 패시브 스킬 1: 자동 컴파일러 포탑 (8자 이상 키워드는 즉사 면역 -> 빙결만 적용)
+      if (state.skills.turret > 0 && state.enemies.length > 0) {
+        const turretInterval = Math.max(1.4, 4.2 - state.skills.turret * 0.52);
+        state.turretTimer += dt;
+        if (state.turretTimer >= turretInterval) {
+          state.turretTimer = 0;
+          const cx = width / 2;
+          const cy = height / 2;
+          const nonLocked = state.enemies.filter(e => e.id !== state.lockedEnemyId);
+          const pool = nonLocked.length > 0 ? nonLocked : state.enemies;
+          const target = [...pool].sort(
+            (a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy)
+          )[0];
+
+          if (target) {
+            sfx.playLaser();
+            spawnLaser(target.x, target.y, '#a855f7', true);
+            if (isHeavyKeyword(target) || target.type === 'boss') {
+              target.freezeTimer = Math.max(target.freezeTimer, 1.8);
+              spawnFloatingText(target.x, target.y - 20, 'HEAVY · STUNNED!', '#c084fc');
+            } else {
+              spawnFloatingText(target.x, target.y - 16, 'AUTO KILL!', '#c084fc');
+              destroyEnemy(target, true);
+            }
+          }
+        }
+      }
+
+      // 패시브 스킬 2: 방화벽 충격파 (8자 이상은 넉백 없이 50% 감속만 적용)
+      if (state.skills.firewall > 0) {
+        const fwInterval = Math.max(3.5, 7.5 - state.skills.firewall * 0.7);
+        state.firewallTimer += dt;
+        if (state.firewallTimer >= fwInterval) {
+          state.firewallTimer = 0;
+          state.firewallPulseRadius = 45;
+          const pushDist = 55 + state.skills.firewall * 18;
+          const slowDuration = 2.8 + state.skills.firewall * 0.5;
+          for (const e of state.enemies) {
+            const d = Math.hypot(e.x - width / 2, e.y - height / 2);
+            if (d < 320) {
+              e.slowTimer = Math.max(e.slowTimer, slowDuration);
+              applyHitStunAndKnockback(e, pushDist);
+            }
+          }
+        }
+      }
+      if (state.firewallPulseRadius > 0) {
+        state.firewallPulseRadius += 420 * dt;
+        if (state.firewallPulseRadius > 320) state.firewallPulseRadius = 0;
+      }
+
+      // 적 이동 및 코어 충돌 검사
+      const cx = width / 2;
+      const cy = height / 2;
+      const coreRadius = 38;
+
+      for (let i = state.enemies.length - 1; i >= 0; i--) {
+        const e = state.enemies[i];
+        e.pulse += dt * 4;
+
+        if (e.slowTimer > 0) e.slowTimer -= dt;
+        if (e.freezeTimer > 0) {
+          e.freezeTimer -= dt;
+          continue;
+        }
+        if (e.stunTimer > 0) {
+          e.stunTimer -= dt;
+          continue;
+        }
+
+        const speedMultiplier = e.slowTimer > 0 ? 0.45 : 1.0;
+        const angle = Math.atan2(cy - e.y, cx - e.x);
+        e.x += Math.cos(angle) * e.speed * speedMultiplier * dt;
+        e.y += Math.sin(angle) * e.speed * speedMultiplier * dt;
+
+        if (Math.hypot(e.x - cx, e.y - cy) <= coreRadius + e.radius) {
+          recordReviewItem(e.word, e.desc, 'missed');
+
+          state.hp = Math.max(0, state.hp - e.damage);
+          state.combo = 0;
+          sfx.playExplosion(false);
+          triggerShake(10, 0.25);
+          spawnExplosion(e.x, e.y, '#f43f5e', 20);
+          spawnFloatingText(cx, cy - 45, `-${e.damage} HP`, '#f43f5e');
+
+          if (state.lockedEnemyId === e.id) {
+            state.lockedEnemyId = null;
+            state.typedBuffer = '';
+          }
+          state.enemies.splice(i, 1);
+
+          if (state.hp <= 0) {
+            endGame();
+            return;
+          }
+        }
+      }
+
+      // 경험치 오브 흡수
+      for (let i = state.orbs.length - 1; i >= 0; i--) {
+        const orb = state.orbs[i];
+        const angle = Math.atan2(cy - orb.y, cx - orb.x);
+        orb.x += Math.cos(angle) * 340 * dt;
+        orb.y += Math.sin(angle) * 340 * dt;
+
+        if (Math.hypot(orb.x - cx, orb.y - cy) < coreRadius) {
+          state.exp += orb.val;
+          state.orbs.splice(i, 1);
+          if (state.exp >= state.nextExp) {
+            state.exp -= state.nextExp;
+            state.level++;
+            state.nextExp = Math.round(state.nextExp * 1.28);
+            openLevelUpModal();
+          }
+        }
+      }
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.94;
+        p.vy *= 0.94;
+        p.life -= dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+
+      for (let i = state.lasers.length - 1; i >= 0; i--) {
+        state.lasers[i].life -= dt;
+        if (state.lasers[i].life <= 0) state.lasers.splice(i, 1);
+      }
+
+      for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.y -= 32 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+      }
+
+      if (state.shakeTime > 0) state.shakeTime -= dt;
+      if (state.matrixFlash > 0) state.matrixFlash -= dt;
+
+      updateHud();
+    }
+
+    function render() {
+      ctx.save();
+
+      if (state.shakeTime > 0) {
+        const dx = (Math.random() - 0.5) * state.shakeIntensity * 2;
+        const dy = (Math.random() - 0.5) * state.shakeIntensity * 2;
+        ctx.translate(dx, dy);
+      }
+
+      ctx.fillStyle = '#05080f';
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
+      ctx.lineWidth = 1;
+      const gridSize = 48;
+      for (let x = (width / 2) % gridSize; x < width; x += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
+      for (let y = (height / 2) % gridSize; y < height; y += gridSize) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+
+      const cx = width / 2;
+      const cy = height / 2;
+
+      if (state.firewallPulseRadius > 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, state.firewallPulseRadius, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(56, 189, 248, ${1 - state.firewallPulseRadius / 320})`;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.beginPath();
+      ctx.arc(0, 0, 46, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.25)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i + state.elapsedTime * 0.5;
+        const r = 30;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#0f172a';
+      ctx.fill();
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 3;
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 16;
+      ctx.stroke();
+      ctx.restore();
+
+      for (const orb of state.orbs) {
+        ctx.beginPath();
+        ctx.arc(orb.x, orb.y, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#34d399';
+        ctx.fill();
+      }
+
+      for (const l of state.lasers) {
+        const alpha = l.life / l.maxLife;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(l.x1, l.y1);
+        ctx.lineTo(l.x2, l.y2);
+        ctx.strokeStyle = l.color;
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = l.thick ? 5 : 2.2;
+        ctx.shadowColor = l.color;
+        ctx.shadowBlur = 12;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const lockedEnemy = state.enemies.find(e => e.id === state.lockedEnemyId);
+      if (lockedEnemy) {
+        ctx.save();
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(lockedEnemy.x, lockedEnemy.y);
+        ctx.strokeStyle = 'rgba(74, 222, 128, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const e of state.enemies) {
+        const isLocked = e.id === state.lockedEnemyId;
+        const isStunned = e.stunTimer > 0;
+        const isFrozen = e.freezeTimer > 0;
+        const isSlowed = e.slowTimer > 0;
+        const isHeavy = isHeavyKeyword(e);
+
+        ctx.save();
+        ctx.translate(e.x, e.y);
+
+        if (isFrozen) {
+          ctx.beginPath();
+          ctx.arc(0, 0, e.radius + 9, 0, Math.PI * 2);
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        } else if (isSlowed) {
+          ctx.beginPath();
+          ctx.arc(0, 0, e.radius + 8, 0, Math.PI * 2);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        if (isLocked) {
+          ctx.beginPath();
+          ctx.arc(0, 0, e.radius + 5, 0, Math.PI * 2);
+          ctx.strokeStyle = '#4ade80';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = isStunned ? '#ffffff' : isFrozen ? '#fef08a' : isSlowed ? '#7dd3fc' : e.color;
+        ctx.shadowColor = e.color;
+        ctx.shadowBlur = isLocked ? 16 : 8;
+
+        ctx.beginPath();
+        if (e.type === 'short') {
+          for (let i = 0; i < 3; i++) {
+            const a = (Math.PI * 2 / 3) * i + e.pulse * 0.5;
+            const px = Math.cos(a) * e.radius;
+            const py = Math.sin(a) * e.radius;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+        } else if (e.type === 'fast') {
+          ctx.moveTo(0, -e.radius);
+          ctx.lineTo(e.radius, 0);
+          ctx.lineTo(0, e.radius);
+          ctx.lineTo(-e.radius, 0);
+        } else {
+          ctx.rect(-e.radius * 0.8, -e.radius * 0.8, e.radius * 1.6, e.radius * 1.6);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        ctx.font = 'bold 14px "Fira Code", monospace';
+        const textWidth = ctx.measureText(e.word).width;
+        const padX = 8;
+        const boxW = textWidth + padX * 2;
+        const boxH = 24;
+        const boxX = e.x - boxW / 2;
+        const boxY = e.y - e.radius - 30;
+
+        ctx.fillStyle = isLocked ? 'rgba(6, 78, 59, 0.92)' : 'rgba(15, 23, 42, 0.88)';
+        // 8자 이상 중장갑 키워드는 기본 테두리도 보라빛(c084fc)으로 구분 표시
+        ctx.strokeStyle = isLocked
+          ? '#4ade80'
+          : isFrozen
+          ? '#facc15'
+          : isSlowed
+          ? '#38bdf8'
+          : isHeavy
+          ? 'rgba(192, 132, 252, 0.85)'
+          : 'rgba(100, 116, 139, 0.6)';
+        ctx.lineWidth = isLocked || isHeavy ? 1.8 : 1.2;
+        ctx.beginPath();
+        ctx.roundRect(boxX, boxY, boxW, boxH, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        const matchedStr = e.word.slice(0, e.typedCount);
+        const remainStr = e.word.slice(e.typedCount);
+        const startTextX = boxX + padX;
+        const textY = boxY + 17;
+
+        ctx.fillStyle = '#4ade80';
+        ctx.fillText(matchedStr, startTextX, textY);
+        const matchedW = ctx.measureText(matchedStr).width;
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(remainStr, startTextX + matchedW, textY);
+      }
+
+      for (const p of state.particles) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+        ctx.restore();
+      }
+
+      for (const ft of state.floatingTexts) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+        ctx.font = 'bold 13px "Fira Code", monospace';
+        ctx.fillStyle = ft.color;
+        ctx.textAlign = 'center';
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      }
+
+      if (state.matrixFlash > 0) {
+        ctx.fillStyle = `rgba(250, 204, 21, ${state.matrixFlash * 0.35})`;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      ctx.restore();
+    }
+
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ==========================================
+    // 9. HUD 업데이트 및 게임 시작/종료 제어
+    // ==========================================
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(Math.floor(sec % 60)).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function updateHud() {
+      document.getElementById('hudWave').textContent = state.wave;
+      document.getElementById('hudTime').textContent = formatTime(state.elapsedTime);
+      document.getElementById('hudLevel').textContent = state.level;
+
+      document.getElementById('hudHpText').textContent = `${state.hp} / ${state.maxHp}`;
+      document.getElementById('hudHpBar').style.width = `${(state.hp / state.maxHp) * 100}%`;
+
+      document.getElementById('hudExpText').textContent = `${Math.floor(state.exp)} / ${state.nextExp}`;
+      document.getElementById('hudExpBar').style.width = `${Math.min(100, (state.exp / state.nextExp) * 100)}%`;
+
+      const cpm = state.elapsedTime > 1 ? Math.round((state.totalCharsTyped / state.elapsedTime) * 60) : 0;
+      document.getElementById('hudCpm').textContent = cpm;
+      document.getElementById('hudCombo').textContent = `${state.combo}x`;
+
+      document.getElementById('typedBuffer').textContent = state.typedBuffer;
+
+      const ultPct = Math.floor(state.ultCharge);
+      document.getElementById('ultPercent').textContent = ultPct >= 100 ? 'READY! [SPACE]' : `${ultPct}%`;
+      document.getElementById('ultBar').style.width = `${ultPct}%`;
+      const overlay = document.getElementById('ultBorderOverlay');
+      if (ultPct >= 100) {
+        overlay.classList.remove('opacity-0');
+        overlay.classList.add('opacity-100');
+      } else {
+        overlay.classList.remove('opacity-100');
+        overlay.classList.add('opacity-0');
+      }
+    }
+
+    function renderReviewNotes() {
+      const listEl = document.getElementById('reviewList');
+      const countBadge = document.getElementById('reviewCountBadge');
+      const notes = Array.from(state.reviewNotes.values());
+
+      countBadge.textContent = `${notes.length}건`;
+      listEl.innerHTML = '';
+
+      if (notes.length === 0) {
+        listEl.innerHTML = `
+          <div class="h-full flex flex-col items-center justify-center py-8 text-center text-slate-400 text-xs">
+            <span class="text-2xl mb-2">✨</span>
+            <span>오타나 놓친 키워드가 단 하나도 없습니다! 완벽한 방어였습니다.</span>
+          </div>
+        `;
+        return;
+      }
+
+      notes.forEach(item => {
+        const badges = [];
+        if (item.reasons.has('missed')) {
+          badges.push(`<span class="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold">방어 실패</span>`);
+        }
+        if (item.reasons.has('typo')) {
+          badges.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-bold">오타 발생</span>`);
+        }
+
+        const card = document.createElement('div');
+        card.className = 'bg-slate-900/90 border border-slate-800 rounded-lg p-3 flex flex-col gap-1';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-emerald-400 text-sm">${item.word}</span>
+            <div class="flex items-center gap-1.5 shrink-0">${badges.join('')}</div>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">${item.desc}</p>
+        `;
+        listEl.appendChild(card);
+      });
+    }
+
+    function startGame() {
+      sfx.init();
+      Object.assign(state, {
+        running: true,
+        paused: false,
+        elapsedTime: 0,
+        wave: 1,
+        hp: 100,
+        maxHp: 100,
+        level: 1,
+        exp: 0,
+        nextExp: 100,
+        ultCharge: 0,
+        combo: 0,
+        maxCombo: 0,
+        kills: 0,
+        totalCharsTyped: 0,
+        typedBuffer: '',
+        lockedEnemyId: null,
+        shakeTime: 0,
+        matrixFlash: 0,
+        spawnTimer: 1.5,
+        bossTimer: 0,
+        turretTimer: 0,
+        firewallTimer: 0,
+        firewallPulseRadius: 0,
+        skills: { turret: 0, lightning: 0, firewall: 0, gc: 0 },
+        reviewNotes: new Map(),
+        enemies: [],
+        particles: [],
+        lasers: [],
+        orbs: [],
+        floatingTexts: []
+      });
+
+      document.getElementById('conceptToast').classList.add('opacity-0', '-translate-y-2');
+      document.getElementById('startModal').classList.add('hidden');
+      document.getElementById('gameOverModal').classList.add('hidden');
+      document.getElementById('levelUpModal').classList.add('hidden');
+      document.getElementById('hudTop').classList.remove('hidden');
+      document.getElementById('hudBottom').classList.remove('hidden');
+
+      spawnEnemy('short');
+      spawnEnemy('short');
+      updateHud();
+    }
+
+    function endGame() {
+      state.running = false;
+
+      for (const e of state.enemies) {
+        recordReviewItem(e.word, e.desc, 'missed');
+      }
+
+      const cpm = state.elapsedTime > 1 ? Math.round((state.totalCharsTyped / state.elapsedTime) * 60) : 0;
+
+      let rank = '등급: 주니어 디버거';
+      if (state.kills >= 80 && cpm >= 220) rank = '등급: 커널의 신 (Kernel God)';
+      else if (state.kills >= 45) rank = '등급: 시니어 아키텍트';
+      else if (state.kills >= 20) rank = '등급: 풀스택 엔지니어';
+
+      document.getElementById('devRankBadge').textContent = rank;
+      document.getElementById('statTime').textContent = formatTime(state.elapsedTime);
+      document.getElementById('statKills').textContent = `${state.kills} 마리`;
+      document.getElementById('statCpm').textContent = `${cpm} 타/분`;
+      document.getElementById('statMaxCombo').textContent = `${state.maxCombo}x`;
+
+      renderReviewNotes();
+
+      document.getElementById('hudTop').classList.add('hidden');
+      document.getElementById('hudBottom').classList.add('hidden');
+      document.getElementById('ultBorderOverlay').classList.add('opacity-0');
+      document.getElementById('gameOverModal').classList.remove('hidden');
+    }
+
+    document.querySelectorAll('.theme-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.theme-btn').forEach(b => {
+          b.classList.remove('border-cyan-400', 'bg-cyan-500/20', 'text-cyan-300');
+          b.classList.add('border-slate-700', 'bg-slate-800/70', 'text-slate-300');
+        });
+        btn.classList.remove('border-slate-700', 'bg-slate-800/70', 'text-slate-300');
+        btn.classList.add('border-cyan-400', 'bg-cyan-500/20', 'text-cyan-300');
+        state.theme = btn.dataset.theme;
+      });
+    });
+
+    document.getElementById('muteBtn').addEventListener('click', (e) => {
+      sfx.muted = !sfx.muted;
+      e.target.textContent = sfx.muted ? '🔇 SFX OFF' : '🔊 SFX ON';
+    });
+
+    document.getElementById('startBtn').addEventListener('click', startGame);
+    document.getElementById('restartBtn').addEventListener('click', startGame);
+
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
